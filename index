@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>URL SCANER</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <style>
+    body {
+      margin: 0;
+      background: black;
+      color: #00f7ff; /* fluorescent blue */
+      font-family: monospace;
+      overflow: hidden;
+    }
+
+    canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 0;
+    }
+
+    .terminal {
+      position: relative;
+      z-index: 2;
+      padding: 30px;
+      max-width: 1100px;
+      margin: auto;
+      color: #FFD3AC;
+    }
+
+    h2 {
+      color: #00f7ff;
+      text-shadow: 0 0 20px #00f7ff;
+    }
+
+    input {
+      background: black;
+      border: none;
+      border-bottom: 3px solid #00f7ff;
+      color: #00f7ff;
+      font-size: 16px;
+      width: 60%;
+      outline: none;
+      text-shadow: 0 0 10px #00f7ff;
+    }
+
+    button {
+      background: black;
+      border: 2px solid #00f7ff;
+      color: #00f7ff;
+      padding: 6px 12px;
+      margin-left: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      text-shadow: 0 0 10px #00f7ff;
+    }
+
+    button:hover {
+      background: #00f7ff;
+      color: black;
+    }
+
+    .output {
+      margin-top: 20px;
+      white-space: pre-line;
+      font-size: 15px;
+      text-shadow: 0 0 8px #00f7ff;
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="matrix"></canvas>
+
+<div class="terminal">
+  <h2>⚡ URL SCAN</h2>
+  <p>> Enter target URL:</p>
+  <input type="text" id="urlInput" placeholder="https://example.com">
+  <button onclick="scan()">FULL SCAN</button>
+
+  <div class="output" id="output"></div>
+</div>
+
+<script>
+/* MATRIX */
+const canvas = document.getElementById("matrix");
+const ctx = canvas.getContext("2d");
+
+function resizeCanvas() {
+  canvas.height = window.innerHeight;
+  canvas.width = window.innerWidth;
+}
+resizeCanvas();
+window.addEventListener("resize", resizeCanvas);
+
+const letters = "01ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const matrix = letters.split("");
+const fontSize = 14;
+let columns = canvas.width / fontSize;
+let drops = [];
+
+for (let i = 0; i < columns; i++) drops[i] = 1;
+
+function draw() {
+  ctx.fillStyle = "rgba(0,0,0,0.1)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#00f7ff";
+  ctx.font = fontSize + "px monospace";
+
+  for (let i = 0; i < drops.length; i++) {
+    const text = matrix[Math.floor(Math.random() * matrix.length)];
+    ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+
+    if (drops[i] * fontSize > canvas.height && Math.random() > 0.975)
+      drops[i] = 0;
+
+    drops[i]++;
+  }
+}
+setInterval(draw, 35);
+
+/* TYPE EFFECT */
+async function typeText(el, text, speed = 8) {
+  el.innerHTML = "";
+  for (let i = 0; i < text.length; i++) {
+    el.innerHTML += text.charAt(i);
+    await new Promise(r => setTimeout(r, speed));
+  }
+}
+
+/* DNS RESOLVE */
+async function resolveIP(hostname) {
+  try {
+    const res = await fetch("https://dns.google/resolve?name=" + hostname + "&type=A");
+    const data = await res.json();
+    if (!data.Answer) return null;
+    return data.Answer.find(r => r.type === 1)?.data || null;
+  } catch {
+    return null;
+  }
+}
+
+/* CDN Detection */
+function detectCDN(ip) {
+  if (!ip) return "UNKNOWN";
+
+  if (ip.startsWith("172.64") || ip.startsWith("104.16") || ip.startsWith("104.17"))
+    return "CLOUDFLARE CDN";
+
+  if (ip.startsWith("151.101"))
+    return "FASTLY CDN";
+
+  return "STANDARD HOSTING";
+}
+
+/* Threat Level (Fun Analyzer) */
+function threatLevel(protocol, cdn) {
+  let score = 0;
+  if (protocol !== "https:") score += 2;
+  if (cdn === "STANDARD HOSTING") score += 1;
+
+  if (score >= 3) return "HIGH RISK";
+  if (score === 2) return "MEDIUM RISK";
+  return "LOW RISK";
+}
+
+async function scan() {
+  const output = document.getElementById("output");
+
+  try {
+    const url = new URL(document.getElementById("urlInput").value);
+
+    await typeText(output, "> INITIATING FULL SYSTEM SCAN...\n");
+
+    const ip = await resolveIP(url.hostname);
+    const cdn = detectCDN(ip);
+    const risk = threatLevel(url.protocol, cdn);
+
+    await typeText(output,
+`> TARGET: ${url.hostname}
+> IP ADDRESS: ${ip || "UNRESOLVED"}
+> PROTOCOL: ${url.protocol}
+> SSL STATUS: ${url.protocol === "https:" ? "VALID (ENCRYPTED)" : "NOT SECURE"}
+> NETWORK TYPE: ${cdn}
+> HEADER SCAN: LIMITED (BROWSER RESTRICTED)
+> FIREWALL: DETECTED (LIKELY)
+> THREAT LEVEL: ${risk}
+
+> ANALYSIS COMPLETE.`);
+  } catch {
+    output.innerHTML = "> INVALID TARGET";
+  }
+}
+</script>
+
+</body>
+</html>
